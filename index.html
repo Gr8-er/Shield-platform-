@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SHIELD — One Platform. Every Threat. Built for Africa.</title>
+  <meta name="description" content="SHIELD combines compliance automation, threat monitoring, multi-channel attack detection, and cyber insurance into one platform — built for Nigerian businesses." />
+  <meta property="og:title" content="SHIELD Security Platform" />
+  <meta property="og:description" content="One Platform. Every Threat. Built for Africa." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='16' fill='%23F0A500'/><text y='.9em' font-size='80' x='10'>🛡</text></svg>" />
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, #root { height: 100%; width: 100%; }
+    body { background: #080C12; }
+    #loading {
+      position: fixed; inset: 0; background: #080C12;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 20px; z-index: 9999; transition: opacity 0.4s;
+    }
+    #loading svg { animation: spin 2s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading p { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4A6080; letter-spacing: 0.1em; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <div id="loading">
+    <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+      <polygon points="24,2 44,13 44,35 24,46 4,35 4,13" fill="none" stroke="#F0A500" stroke-width="2" stroke-dasharray="120" stroke-dashoffset="60" />
+      <polygon points="24,10 36,17 36,31 24,38 12,31 12,17" fill="rgba(240,165,0,0.1)" stroke="rgba(240,165,0,0.4)" stroke-width="1" />
+      <text x="24" y="28" text-anchor="middle" fill="#F0A500" font-family="sans-serif" font-weight="800" font-size="11">SH</text>
+    </svg>
+    <p>Initialising SHIELD Platform…</p>
+  </div>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+// ─── DESIGN SYSTEM ────────────────────────────────────────────────────────────
+const DS = {
+  colors: {
+    bgVoid: "#080C12", bgBase: "#0D1117", bgSurface: "#141B24",
+    bgElevated: "#1C2733", bgInteractive: "#243040", bgOverlay: "#2D3D50",
+    amberPrimary: "#F0A500", amberBright: "#FFB800", amberDim: "#8C6100",
+    amberGlow: "rgba(240,165,0,0.15)",
+    cyanPrimary: "#00D4FF", cyanDim: "#006680", cyanGlow: "rgba(0,212,255,0.12)",
+    critical: "#FF3B3B", high: "#FF6B35", medium: "#F0A500", low: "#4FC3F7",
+    secure: "#00C781", neutral: "#4A6080",
+    textPrimary: "#E8EDF2", textSecondary: "#7A90A8", textMuted: "#4A6080",
+    borderSubtle: "rgba(255,255,255,0.05)", borderDefault: "rgba(255,255,255,0.08)",
+    borderActive: "rgba(240,165,0,0.40)", borderGlow: "rgba(0,212,255,0.25)",
+  },
+};
+
+const scoreColor = (s) => s >= 80 ? DS.colors.secure : s >= 60 ? DS.colors.medium : s >= 40 ? DS.colors.high : DS.colors.critical;
+
+// ─── GLOBAL STYLES ────────────────────────────────────────────────────────────
+const GlobalStyles = () => (
+  <style>{`
+    @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-void: #080C12; --bg-base: #0D1117; --bg-surface: #141B24;
+      --bg-elevated: #1C2733; --bg-interactive: #243040; --bg-overlay: #2D3D50;
+      --amber: #F0A500; --amber-bright: #FFB800; --cyan: #00D4FF;
+      --critical: #FF3B3B; --high: #FF6B35; --secure: #00C781; --neutral: #4A6080;
+      --text-primary: #E8EDF2; --text-secondary: #7A90A8; --text-muted: #4A6080;
+      --border-default: rgba(255,255,255,0.08); --border-active: rgba(240,165,0,0.40);
+      --font-display: 'Barlow Condensed', sans-serif;
+      --font-body: 'IBM Plex Sans', sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+    }
+    body { background: var(--bg-void); color: var(--text-primary); font-family: var(--font-body); }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: var(--bg-elevated); border-radius: 2px; }
+    @keyframes pulse-amber {
+      0%,100% { box-shadow: 0 0 0 0 rgba(240,165,0,0.4); }
+      50% { box-shadow: 0 0 0 8px rgba(240,165,0,0); }
+    }
+    @keyframes pulse-red {
+      0%,100% { box-shadow: 0 0 0 0 rgba(255,59,59,0.4); }
+      50% { box-shadow: 0 0 0 8px rgba(255,59,59,0); }
+    }
+    @keyframes pulse-green {
+      0%,100% { box-shadow: 0 0 0 0 rgba(0,199,129,0.4); }
+      50% { box-shadow: 0 0 0 6px rgba(0,199,129,0); }
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    @keyframes ticker { 0%{transform:translateY(0)} 100%{transform:translateY(-50%)} }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+    @keyframes slideIn { from{transform:translateX(24px);opacity:0} to{transform:none;opacity:1} }
+    @keyframes countUp { from{opacity:0} to{opacity:1} }
+    @keyframes scanDraw { from{stroke-dashoffset:600} to{stroke-dashoffset:0} }
+    @keyframes shimmer {
+      0%{background-position:-200% 0} 100%{background-position:200% 0}
+    }
+    .fadeIn { animation: fadeIn 0.3s cubic-bezier(0.16,1,0.3,1) both; }
+    .slideIn { animation: slideIn 0.3s cubic-bezier(0.16,1,0.3,1) both; }
+    .dot-grid {
+      background-image: radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .scanlines {
+      background-image: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(255,255,255,0.015) 2px,rgba(255,255,255,0.015) 4px);
+    }
+    .amber-glow { box-shadow: 0 0 24px rgba(240,165,0,0.25); }
+    .cyan-glow { box-shadow: 0 0 20px rgba(0,212,255,0.2); }
+    .red-glow { box-shadow: 0 0 20px rgba(255,59,59,0.3); }
+    .card { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
+    .card-hover { transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s; cursor: pointer; }
+    .card-hover:hover { border-color: rgba(240,165,0,0.4); box-shadow: 0 0 20px rgba(240,165,0,0.1); transform: scale(1.005); }
+    .btn-amber { background: #F0A500; color: #080C12; border: none; border-radius: 6px; font-family: var(--font-body); font-weight: 600; font-size: 13px; padding: 0 16px; height: 36px; cursor: pointer; transition: background 0.15s, box-shadow 0.15s; }
+    .btn-amber:hover { background: #FFB800; box-shadow: 0 0 16px rgba(240,165,0,0.35); }
+    .btn-outline { background: transparent; color: #F0A500; border: 1px solid rgba(240,165,0,0.4); border-radius: 6px; font-family: var(--font-body); font-weight: 600; font-size: 13px; padding: 0 16px; height: 36px; cursor: pointer; transition: all 0.15s; }
+    .btn-outline:hover { background: rgba(240,165,0,0.1); border-color: #F0A500; }
+    .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-default); border-radius: 6px; font-family: var(--font-body); font-weight: 500; font-size: 13px; padding: 0 14px; height: 36px; cursor: pointer; transition: all 0.15s; }
+    .btn-ghost:hover { background: var(--bg-interactive); color: var(--text-primary); }
+    .tag { display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:2px;font-family:var(--font-mono);font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:0.08em;border:1px solid; }
+    .tag-critical { background:rgba(255,59,59,0.15);color:#FF3B3B;border-color:#FF3B3B; }
+    .tag-high { background:rgba(255,107,53,0.15);color:#FF6B35;border-color:#FF6B35; }
+    .tag-medium { background:rgba(240,165,0,0.15);color:#F0A500;border-color:#F0A500; }
+    .tag-low { background:rgba(0,212,255,0.12);color:#00D4FF;border-color:#00D4FF; }
+    .tag-secure { background:rgba(0,199,129,0.15);color:#00C781;border-color:#00C781; }
+    .tag-neutral { background:rgba(74,96,128,0.15);color:#4A6080;border-color:#4A6080; }
+    .tag-amber { background:rgba(240,165,0,0.15);color:#F0A500;border-color:rgba(240,165,0,0.4); }
+    .tag-cyan { background:rgba(0,212,255,0.12);color:#00D4FF;border-color:rgba(0,212,255,0.3); }
+    input, select { background: var(--bg-elevated); border: 1px solid var(--border-default); border-radius: 6px; color: var(--text-primary); font-family: var(--font-body); font-size: 14px; padding: 0 12px; height: 40px; outline: none; transition: border-color 0.15s, box-shadow 0.15s; width: 100%; }
+    input:focus, select:focus { border-color: #F0A500; box-shadow: 0 0 0 3px rgba(240,165,0,0.15); }
+    input::placeholder { color: var(--text-muted); }
+    .progress-bar { height: 4px; background: var(--bg-elevated); border-radius: 2px; overflow:hidden; }
+    .progress-fill { height: 100%; border-radius: 2px; transition: width 0.8s cubic-bezier(0.16,1,0.3,1); }
+    .nav-item { display:flex;align-items:center;gap:10px;height:40px;padding:0 16px;border-radius:0;cursor:pointer;transition:background 0.15s,color 0.15s;font-size:13px;font-weight:500;color:var(--text-muted);position:relative;border-left:3px solid transparent; }
+    .nav-item:hover { background:var(--bg-interactive);color:var(--text-primary); }
+    .nav-item.active { background:var(--bg-interactive);color:#F0A500;border-left-color:#F0A500; }
+    .section-label { font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);padding:16px 16px 6px; }
+    .metric-number { font-family:var(--font-display);font-weight:800;letter-spacing:-0.02em; }
+    .mono { font-family:var(--font-mono); }
+    .tab { padding:8px 16px;font-size:12px;font-weight:600;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:0.05em;cursor:pointer;border-bottom:2px solid transparent;color:var(--text-muted);transition:all 0.15s;background:none;border-top:none;border-left:none;border-right:none; }
+    .tab.active { color:#F0A500;border-bottom-color:#F0A500; }
+    .tab:hover:not(.active) { color:var(--text-primary); }
+    .module-header { display:flex;align-items:center;justify-content:space-between;padding:20px 24px;background:var(--bg-surface);border-bottom:1px solid var(--border-default); }
+    .toggle-group { display:flex;background:var(--bg-elevated);border-radius:6px;padding:3px;gap:2px; }
+    .toggle-btn { padding:6px 14px;border-radius:4px;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.15s;border:none;font-family:var(--font-body);color:var(--text-muted);background:transparent; }
+    .toggle-btn.active { background:var(--bg-overlay);color:var(--text-primary); }
+    .incident-bar { position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:4px 0 0 4px; }
+  `}</style>
+);
+
+// ─── SVG ICONS ────────────────────────────────────────────────────────────────
+const Icon = ({ name, size = 16, color = "currentColor" }) => {
+  const icons = {
+    shield: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></>,
+    radar: <><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49m11.31-2.82a10 10 0 010 14.14m-14.14 0a10 10 0 010-14.14"/></>,
+    layers: <><polygon points="12,2 2,7 12,12 22,7"/><polyline points="2,17 12,22 22,17"/><polyline points="2,12 12,17 22,12"/></>,
+    target: <><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></>,
+    "shield-check": <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9,12 11,14 15,10"/></>,
+    bell: <><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></>,
+    search: <><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></>,
+    menu: <><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></>,
+    chevronRight: <><polyline points="9,18 15,12 9,6"/></>,
+    chevronDown: <><polyline points="6,9 12,15 18,9"/></>,
+    x: <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>,
+    check: <><polyline points="20,6 9,17 4,12"/></>,
+    alertTriangle: <><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></>,
+    activity: <><polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/></>,
+    server: <><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></>,
+    globe: <><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></>,
+    lock: <><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></>,
+    users: <><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></>,
+    settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></>,
+    creditCard: <><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></>,
+    fileText: <><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10,9 9,9 8,9"/></>,
+    trendingUp: <><polyline points="23,6 13.5,15.5 8.5,10.5 1,18"/><polyline points="17,6 23,6 23,12"/></>,
+    zap: <><polygon points="13,2 3,14 12,14 11,22 21,10 12,10"/></>,
+    eye: <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></>,
+    wifi: <><path d="M5 12.55a11 11 0 0114.08 0"/><path d="M1.42 9a16 16 0 0121.16 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></>,
+    database: <><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></>,
+    cpu: <><rect x="9" y="9" width="6" height="6"/><path d="M15 9V7a1 1 0 00-1-1H10a1 1 0 00-1 1v2M15 15v2a1 1 0 01-1 1H10a1 1 0 01-1-1v-2"/><path d="M9 15H7a1 1 0 01-1-1V10a1 1 0 011-1h2"/><path d="M15 9h2a1 1 0 011 1v4a1 1 0 01-1 1h-2"/></>,
+    map: <><polygon points="1,6 1,22 8,18 16,22 23,18 23,2 16,6 8,2"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></>,
+    phone: <><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 8.81a19.79 19.79 0 01-3.07-8.63A2 2 0 012 0h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 14.92z"/></>,
+    mail: <><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></>,
+    home: <><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></>,
+    bookOpen: <><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></>,
+    externalLink: <><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15,3 21,3 21,9"/><line x1="10" y1="14" x2="21" y2="3"/></>,
+    arrowRight: <><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12,5 19,12 12,19"/></>,
+    slash: <><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></>,
+    toggle: <><rect x="1" y="5" width="22" height="14" rx="7" ry="7"/><circle cx="16" cy="12" r="3" fill="currentColor"/></>,
+    key: <><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 11-7.778 7.778 5.5 5.5 0 017.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></>,
+    package: <><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 002 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27,6.96 12,12.01 20.73,6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></>,
+    plus: <><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>,
+    minus: <><line x1="5" y1="12" x2="19" y2="12"/></>,
+    info: <><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></>,
+    download: <><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></>,
+    upload: <><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17,8 12,3 7,8"/><line x1="12" y1="3" x2="12" y2="15"/></>,
+  };
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      {icons[name] || null}
+    </svg>
+  );
+};
+
+// ─── HEXAGON SCORE ────────────────────────────────────────────────────────────
+const HexScore = ({ score = 74, size = 140 }) => {
+  const color = scoreColor(score);
+  const cx = size / 2, cy = size / 2, r = size * 0.42;
+  const pts = Array.from({ length: 6 }, (_, i) => {
+    const a = (Math.PI / 3) * i - Math.PI / 2;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
+  const hex = pts.map(p => p.join(",")).join(" ");
+  const perim = r * 6;
+  const label = score >= 80 ? "SECURED" : score >= 60 ? "AT RISK" : "CRITICAL";
+  return (
+    <div style={{ position: "relative", width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <defs>
+          <filter id="hexglow">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <polygon points={hex} fill="none" stroke={`${color}22`} strokeWidth="1" />
+        <polygon points={hex} fill={`${color}08`} stroke={color} strokeWidth="2" strokeDasharray={perim} strokeDashoffset="0"
+          style={{ animation: "scanDraw 0.8s ease-out forwards", filter: `drop-shadow(0 0 6px ${color}80)` }} />
+        {pts.map(([x, y], i) => {
+          const domainColors = [DS.colors.secure, DS.colors.medium, DS.colors.critical, DS.colors.secure, DS.colors.medium, DS.colors.secure];
+          return <circle key={i} cx={x} cy={y} r={4} fill={domainColors[i]} style={{ filter: `drop-shadow(0 0 4px ${domainColors[i]})` }} />;
+        })}
+        <text x={cx} y={cy - 8} textAnchor="middle" fill={color} fontSize={size * 0.28} fontFamily="'Barlow Condensed',sans-serif" fontWeight="800">{score}</text>
+        <text x={cx} y={cy + 12} textAnchor="middle" fill={DS.colors.textMuted} fontSize={size * 0.1} fontFamily="'IBM Plex Sans',sans-serif">/100</text>
+        <text x={cx} y={cy + 26} textAnchor="middle" fill={color} fontSize={size * 0.09} fontFamily="'IBM Plex Mono',monospace" letterSpacing="0.08em">{label}</text>
+      </svg>
+    </div>
+  );
+};
+
+// ─── NIGERIA THREAT MAP ───────────────────────────────────────────────────────
+const NigeriaMap = ({ onStateClick }) => {
+  const [hovered, setHovered] = useState(null);
+  const [tooltip, setTooltip] = useState(null);
+  const hotspots = [
+    { id: "lagos", x: 108, y: 210, r: 18, incidents: 89, label: "Lagos", severity: "critical" },
+    { id: "abuja", x: 192, y: 155, r: 12, incidents: 34, label: "Abuja (FCT)", severity: "high" },
+    { id: "ph", x: 178, y: 225, r: 10, incidents: 22, label: "Port Harcourt", severity: "high" },
+    { id: "kano", x: 190, y: 70, r: 8, incidents: 15, label: "Kano", severity: "medium" },
+    { id: "ibadan", x: 130, y: 190, r: 7, incidents: 11, label: "Ibadan", severity: "medium" },
+    { id: "enugu", x: 215, y: 200, r: 6, incidents: 8, label: "Enugu", severity: "low" },
+  ];
+  const sevColor = { critical: "#FF3B3B", high: "#FF6B35", medium: "#F0A500", low: "#4FC3F7" };
+  return (
+    <div style={{ position: "relative", width: "100%", height: 280 }}>
+      <svg viewBox="0 0 340 280" style={{ width: "100%", height: "100%" }}>
+        {/* Simplified Nigeria outline */}
+        <path d="M80,40 L120,30 L180,25 L240,35 L290,50 L310,80 L300,120 L295,160 L270,190 L240,230 L210,255 L185,260 L160,250 L130,240 L100,230 L75,200 L55,170 L45,140 L50,100 L65,70 Z"
+          fill={`${DS.colors.bgElevated}80`} stroke={DS.colors.borderDefault} strokeWidth="1.5" />
+        {/* State-level detail lines (simplified) */}
+        {[
+          "M160,25 L165,80 L170,140", "M80,140 L165,140 L295,130",
+          "M115,180 L165,140 L220,175", "M165,140 L200,200"
+        ].map((d, i) => (
+          <path key={i} d={d} fill="none" stroke={DS.colors.borderDefault} strokeWidth="0.5" opacity="0.5" />
+        ))}
+        {/* Hotspot circles */}
+        {hotspots.map(h => (
+          <g key={h.id} style={{ cursor: "pointer" }} onClick={() => onStateClick && onStateClick(h)}>
+            <circle cx={h.x} cy={h.y} r={h.r + 8} fill={`${sevColor[h.severity]}08`} />
+            <circle cx={h.x} cy={h.y} r={h.r} fill={`${sevColor[h.severity]}25`} stroke={sevColor[h.severity]} strokeWidth="1.5"
+              style={{ animation: `pulse-${h.severity === "critical" ? "red" : "amber"} 2s infinite` }}
+              onMouseEnter={e => { setHovered(h.id); setTooltip({ x: h.x, y: h.y - h.r - 8, ...h }); }}
+              onMouseLeave={() => { setHovered(null); setTooltip(null); }} />
+            <circle cx={h.x} cy={h.y} r={3} fill={sevColor[h.severity]} />
+            {tooltip && tooltip.id === h.id && (
+              <g>
+                <rect x={h.x - 60} y={h.y - h.r - 32} width={120} height={24} rx={4} fill={DS.colors.bgOverlay} stroke={`${sevColor[h.severity]}60`} strokeWidth="1" />
+                <text x={h.x} y={h.y - h.r - 14} textAnchor="middle" fill={DS.colors.textPrimary} fontSize={9} fontFamily="'IBM Plex Mono',monospace">{h.label} · {h.incidents} incidents</text>
+              </g>
+            )}
+          </g>
+        ))}
+      </svg>
+      {/* Legend */}
+      <div style={{ position: "absolute", bottom: 8, left: 8, display: "flex", gap: 12 }}>
+        {[["critical", "#FF3B3B", "Critical"], ["high", "#FF6B35", "High"], ["medium", "#F0A500", "Medium"], ["low", "#4FC3F7", "Low"]].map(([k, c, l]) => (
+          <div key={k} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <div style={{ width: 6, height: 6, borderRadius: "50%", background: c }} />
+            <span style={{ fontSize: 10, color: DS.colors.textMuted, fontFamily: "'IBM Plex Mono',monospace" }}>{l}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ─── STAT CARD ────────────────────────────────────────────────────────────────
+const StatCard = ({ icon, label, value, sub, status, statusColor, pulse, extra, onClick, style = {} }) => (
+  <div className="card card-hover" style={{ padding: 20, ...style }} onClick={onClick}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <Icon name={icon} size={14} color={DS.colors.textMuted} />
+        <span style={{ fontSize: 10, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.08em", color: DS.colors.textMuted }}>{label}</span>
+      </div>
+      {status && <span className={`tag tag-${statusColor || "neutral"}`} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+        {pulse && <div style={{ width: 6, height: 6, borderRadius: "50%", background: "currentColor", animation: pulse ? `pulse-${statusColor === "secure" ? "green" : statusColor === "critical" ? "red" : "amber"} 2s infinite` : "none" }} />}
+        {status}
+      </span>}
+    </div>
+    <div className="metric-number" style={{ fontSize: 36, color: DS.colors.textPrimary, lineHeight: 1 }}>{value}</div>
+    <div style={{ fontSize: 12, color: DS.colors.textSecondary, marginTop: 4 }}>{sub}</div>
+    {extra && <div style={{ fontSize: 11, color: DS.colors.textMuted, marginTop: 8, paddingTop: 8, borderTop: `1px solid ${DS.colors.borderDefault}` }}>{extra}</div>}
+  </div>
+);
+
+// ─── LIVE TICKER ─────────────────────────────────────────────────────────────
+const items = [
+  { time: "09:41:23", type: "PHISHING", msg: "WhatsApp Business impersonation blocked — CBN Official", ch: "whatsapp", sev: "high" },
+  { time: "09:38:07", type: "MALWARE", msg: "Suspicious process terminated on DESKTOP-12", ch: "endpoint", sev: "critical" },
+  { time: "09:32:44", type: "SPOOFING", msg: "Domain spoofing attempt: zenithbank-secure.ng", ch: "email", sev: "high" },
+  { time: "09:28:11", type: "SMS FRAUD", msg: "Fake OTP SMS from +234-800-CBN blocked", ch: "sms", sev: "medium" },
+  { time: "09:21:56", type: "BEC", msg: "CEO impersonation email quarantined", ch: "email", sev: "critical" },
+  { time: "09:15:30", type: "PHISHING", msg: "BVN verification phishing link blocked", ch: "whatsapp", sev: "high" },
+  { time: "09:08:19", type: "SIM SWAP", msg: "Suspicious SIM swap trigger SMS detected", ch: "sms", sev: "high" },
+  { time: "08:59:42", type: "INFO", msg: "Threat intelligence database updated — 47 new indicators", ch: "system", sev: "low" },
+];
+
+const LiveFeed = () => {
+  const [filter, setFilter] = useState("ALL");
+  const filtered = filter === "ALL" ? items : items.filter(i => i.ch.toUpperCase() === filter || (filter === "EMAIL" && i.ch === "email") || (filter === "WHATSAPP" && i.ch === "whatsapp") || (filter === "SMS" && i.ch === "sms"));
+  return (
+    <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: `1px solid ${DS.colors.borderDefault}` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em" }}>THREAT FEED</span>
+          <span className="tag tag-cyan" style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <div style={{ width: 5, height: 5, borderRadius: "50%", background: DS.colors.cyanPrimary, animation: "blink 1.2s infinite" }} />
+            LIVE
+          </span>
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 2, padding: "8px 16px", borderBottom: `1px solid ${DS.colors.borderDefault}` }}>
+        {["ALL", "EMAIL", "WHATSAPP", "SMS", "ENDPOINT"].map(f => (
+          <button key={f} className={`tab ${filter === f ? "active" : ""}`} style={{ fontSize: 11 }} onClick={() => setFilter(f)}>{f}</button>
+        ))}
+      </div>
+      <div style={{ flex: 1, overflowY: "auto" }}>
+        {filtered.map((item, i) => (
+          <div key={i} className="fadeIn" style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "12px 20px", borderBottom: `1px solid ${DS.colors.borderDefault}`, animation: `fadeIn 0.3s ${i * 0.05}s both`, cursor: "pointer", transition: "background 0.15s" }}
+            onMouseEnter={e => e.currentTarget.style.background = DS.colors.bgInteractive}
+            onMouseLeave={e => e.currentTarget.style.background = ""}>
+            <span className="mono" style={{ fontSize: 11, color: DS.colors.textMuted, whiteSpace: "nowrap", marginTop: 1 }}>{item.time}</span>
+            <span className={`tag tag-${item.sev === "critical" ? "critical" : item.sev === "high" ? "high" : item.sev === "medium" ? "medium" : "low"}`}>{item.type}</span>
+            <span style={{ fontSize: 13, color: DS.colors.textPrimary, flex: 1 }}>{item.msg}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ─── SIDEBAR ──────────────────────────────────────────────────────────────────
+const navItems = [
+  { id: "dashboard", icon: "home", label: "Command Center", section: null },
+  { id: "compliance", icon: "shield", label: "Compliance", section: "PROTECT" },
+  { id: "threats", icon: "radar", label: "Threat Monitor", section: "PROTECT" },
+  { id: "channels", icon: "layers", label: "Channel Guard", section: "PROTECT" },
+  { id: "infrastructure", icon: "server", label: "Infrastructure", section: "PROTECT" },
+  { id: "incidents", icon: "alertTriangle", label: "Incidents", section: "RESPOND" },
+  { id: "pentest", icon: "target", label: "Pentest", section: "RESPOND" },
+  { id: "training", icon: "bookOpen", label: "Training", section: "GROW" },
+  { id: "documents", icon: "fileText", label: "Documents", section: "GROW" },
+  { id: "reports", icon: "activity", label: "Reports", section: "GROW" },
+  { id: "insurance", icon: "shield-check", label: "Insurance", section: "GROW" },
+  { id: "settings", icon: "settings", label: "Settings", section: "ADMIN" },
+  { id: "billing", icon: "creditCard", label: "Billing", section: "ADMIN" },
+];
+
+const Sidebar = ({ active, onNav }) => {
+  let lastSection = null;
+  return (
+    <div className="dot-grid" style={{ width: 240, background: DS.colors.bgBase, borderRight: `1px solid ${DS.colors.borderDefault}`, display: "flex", flexDirection: "column", height: "100vh", position: "sticky", top: 0, flexShrink: 0 }}>
+      <div style={{ padding: "20px 16px 16px", borderBottom: `1px solid ${DS.colors.borderDefault}` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+          <div style={{ width: 28, height: 28, background: DS.colors.amberPrimary, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Icon name="shield" size={14} color={DS.colors.bgVoid} />
+          </div>
+          <span style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 800, fontSize: 20, letterSpacing: "-0.02em", color: DS.colors.amberPrimary }}>SHIELD</span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ fontSize: 12, color: DS.colors.textSecondary }}>TechVentures Ltd.</span>
+          <span className="tag tag-amber" style={{ fontSize: 9 }}>FORTRESS</span>
+        </div>
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", padding: "8px 0" }}>
+        {navItems.map(item => {
+          const showSection = item.section && item.section !== lastSection;
+          if (showSection) lastSection = item.section;
+          return (
+            <div key={item.id}>
+              {showSection && <div className="section-label">{item.section}</div>}
+              <div className={`nav-item ${active === item.id ? "active" : ""}`} onClick={() => onNav(item.id)}>
+                <Icon name={item.icon} size={16} color={active === item.id ? DS.colors.amberPrimary : DS.colors.textMuted} />
+                <span>{item.label}</span>
+                {item.id === "incidents" && <span style={{ marginLeft: "auto", background: DS.colors.critical, color: "#fff", borderRadius: "9999px", fontSize: 10, fontWeight: 700, padding: "1px 6px" }}>2</span>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ padding: 16, borderTop: `1px solid ${DS.colors.borderDefault}` }}>
+        <button className="btn-amber" style={{ width: "100%", marginBottom: 10 }}>Upgrade to Command →</button>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ width: 28, height: 28, borderRadius: "50%", background: DS.colors.bgElevated, border: `1px solid ${DS.colors.borderDefault}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, color: DS.colors.amberPrimary }}>AO</div>
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: DS.colors.textPrimary }}>Adaeze Okonkwo</div>
+            <div style={{ fontSize: 11, color: DS.colors.textMuted }}>CISO</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── TOPBAR ───────────────────────────────────────────────────────────────────
+const Topbar = ({ hasIncident }) => (
+  <div style={{ height: 56, background: DS.colors.bgSurface, borderBottom: `1px solid ${DS.colors.borderDefault}`, display: "flex", alignItems: "center", padding: "0 24px", gap: 16, position: "sticky", top: 0, zIndex: 10 }}>
+    <div style={{ flex: 1, maxWidth: 440 }}>
+      <div style={{ position: "relative" }}>
+        <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }}>
+          <Icon name="search" size={14} color={DS.colors.textMuted} />
+        </div>
+        <input placeholder="Search threats, requirements, assets…" style={{ paddingLeft: 36, fontSize: 13 }} readOnly />
+        <span className="mono" style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", fontSize: 11, color: DS.colors.textMuted, background: DS.colors.bgElevated, padding: "1px 6px", borderRadius: 4, border: `1px solid ${DS.colors.borderDefault}` }}>⌘K</span>
+      </div>
+    </div>
+    <div style={{ display: "flex", alignItems: "center", gap: 16, marginLeft: "auto" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <div style={{ width: 8, height: 8, borderRadius: "50%", background: hasIncident ? DS.colors.critical : DS.colors.secure, animation: hasIncident ? "blink 1s infinite" : "pulse-green 2s infinite" }} />
+        <span className="mono" style={{ fontSize: 11, color: hasIncident ? DS.colors.critical : DS.colors.secure }}>{hasIncident ? "ACTIVE INCIDENT" : "SYSTEMS NOMINAL"}</span>
+      </div>
+      <div style={{ position: "relative", cursor: "pointer" }}>
+        <Icon name="bell" size={18} color={DS.colors.textSecondary} />
+        <div style={{ position: "absolute", top: -3, right: -4, width: 14, height: 14, borderRadius: "50%", background: DS.colors.amberPrimary, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 8, fontWeight: 800, color: DS.colors.bgVoid }}>9</div>
+      </div>
+      <div style={{ cursor: "pointer" }}>
+        <Icon name="phone" size={18} color={DS.colors.secure} />
+      </div>
+    </div>
+  </div>
+);
+
+// ─── THREAT DETAIL VIEW ───────────────────────────────────────────────────────
+const ThreatDetail = ({ threat, onBack }) => {
+  const [stage, setStage] = useState(1);
+  const killChain = ["Recon", "Weaponize", "Deliver", "Exploit", "Install", "C2", "Action"];
+  const attackStage = 3;
+  return (
+    <div className="slideIn" style={{ height: "100%", overflow: "auto", padding: 24 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
+        <button className="btn-ghost" onClick={onBack} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15,18 9,12 15,6" /></svg>
+          Back to Map
+        </button>
+        <div style={{ width: 1, height: 20, background: DS.colors.borderDefault }} />
+        <span className="tag tag-critical">CRITICAL THREAT</span>
+        <span style={{ fontSize: 12, color: DS.colors.textMuted }} className="mono">TID-2025-{(threat?.id || "lagos").toUpperCase()}-089</span>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 380px", gap: 20 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {/* Threat Header */}
+          <div className="card" style={{ padding: 24, borderColor: "rgba(255,59,59,0.3)", boxShadow: "0 0 20px rgba(255,59,59,0.1)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <div>
+                <div style={{ fontSize: 22, fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 800, marginBottom: 6, color: DS.colors.textPrimary }}>
+                  SIM Swap Coordinated Attack
+                </div>
+                <div style={{ fontSize: 13, color: DS.colors.textSecondary, marginBottom: 12 }}>
+                  Targeting financial institution staff via {threat?.label || "Lagos"} region — 3 employees at risk
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <span className="tag tag-critical">CRITICAL</span>
+                  <span className="tag tag-neutral">SIM SWAP</span>
+                  <span className="tag tag-amber">FINANCIAL FRAUD</span>
+                  <span className="tag tag-neutral">ACTIVE</span>
+                </div>
+              </div>
+              <div style={{ textAlign: "right" }}>
+                <div style={{ fontSize: 11, color: DS.colors.textMuted }} className="mono">Detected</div>
+                <div style={{ fontSize: 13, color: DS.colors.textPrimary }} className="mono">Today, 08:47 AM</div>
+                <div style={{ fontSize: 11, color: DS.colors.textMuted, marginTop: 4 }} className="mono">Duration: 2h 14m</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Kill Chain */}
+          <div className="card" style={{ padding: 20 }}>
+            <div style={{ fontSize: 12, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em", color: DS.colors.textMuted, marginBottom: 16 }}>KILL CHAIN ANALYSIS</div>
+            <div style={{ display: "flex", gap: 4 }}>
+              {killChain.map((s, i) => (
+                <div key={s} style={{ flex: 1, textAlign: "center" }}>
+                  <div style={{
+                    height: 36, display: "flex", alignItems: "center", justifyContent: "center",
+                    background: i < attackStage ? `rgba(255,59,59,0.15)` : i === attackStage ? DS.colors.critical : DS.colors.bgElevated,
+                    border: `1px solid ${i <= attackStage ? DS.colors.critical : DS.colors.borderDefault}`,
+                    borderRadius: 4, fontSize: 10, fontWeight: 600,
+                    color: i <= attackStage ? DS.colors.critical : DS.colors.textMuted,
+                    fontFamily: "'IBM Plex Mono',monospace",
+                  }}>{i === attackStage ? "▶ " : ""}{s}</div>
+                  {i < killChain.length - 1 && (
+                    <div style={{ position: "relative", height: 0 }}>
+                      <div style={{ position: "absolute", top: -19, right: -8, zIndex: 1, color: i < attackStage ? DS.colors.critical : DS.colors.borderDefault, fontSize: 16 }}>›</div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div style={{ marginTop: 12, padding: "10px 14px", background: "rgba(255,59,59,0.08)", borderRadius: 6, border: "1px solid rgba(255,59,59,0.2)" }}>
+              <div style={{ fontSize: 12, color: DS.colors.critical, fontWeight: 600 }}>⚠ Attack is at Exploitation stage — immediate containment required</div>
+            </div>
+          </div>
+
+          {/* Affected Systems */}
+          <div className="card" style={{ padding: 20 }}>
+            <div style={{ fontSize: 12, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em", color: DS.colors.textMuted, marginBottom: 16 }}>AFFECTED ASSETS</div>
+            {[
+              { name: "DESKTOP-04", type: "Windows Workstation", user: "Chukwuemeka Nwachukwu", dept: "Finance", status: "Compromised" },
+              { name: "MOB-ZENITH-07", type: "Mobile Banking App", user: "Staff Banking Portal", dept: "System", status: "Monitoring" },
+              { name: "SIM-SLOT-NG-034", type: "SIM Identity", user: "Corporate SIM Card", dept: "Operations", status: "Flagged" },
+            ].map((a, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0", borderBottom: i < 2 ? `1px solid ${DS.colors.borderDefault}` : "none" }}>
+                <div style={{ width: 36, height: 36, background: DS.colors.bgElevated, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Icon name="cpu" size={16} color={DS.colors.textMuted} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: DS.colors.textPrimary }} className="mono">{a.name}</div>
+                  <div style={{ fontSize: 11, color: DS.colors.textMuted }}>{a.type} · {a.dept}</div>
+                </div>
+                <span className={`tag ${a.status === "Compromised" ? "tag-critical" : a.status === "Flagged" ? "tag-high" : "tag-medium"}`}>{a.status}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Timeline */}
+          <div className="card" style={{ padding: 20 }}>
+            <div style={{ fontSize: 12, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em", color: DS.colors.textMuted, marginBottom: 16 }}>ATTACK TIMELINE</div>
+            {[
+              { time: "08:47:02", event: "Suspicious SMS from spoofed MTN number received", type: "detect" },
+              { time: "08:51:34", event: "SHIELD Channel Guard blocked SMS — flagged as SIM swap trigger", type: "block" },
+              { time: "08:53:19", event: "Correlated with 3 similar SMSes to other staff in past 48hrs", type: "intel" },
+              { time: "09:02:44", event: "Threat escalated to CRITICAL — attack pattern confirmed", type: "escalate" },
+              { time: "09:15:00", event: "Incident response team notified via WhatsApp", type: "notify" },
+            ].map((t, i) => (
+              <div key={i} style={{ display: "flex", gap: 12, paddingBottom: 14, position: "relative" }}>
+                {i < 4 && <div style={{ position: "absolute", left: 43, top: 20, width: 1, height: "calc(100% - 4px)", background: DS.colors.borderDefault }} />}
+                <span className="mono" style={{ fontSize: 10, color: DS.colors.textMuted, whiteSpace: "nowrap", paddingTop: 2 }}>{t.time}</span>
+                <div style={{ width: 10, height: 10, borderRadius: "50%", background: t.type === "block" ? DS.colors.secure : t.type === "escalate" ? DS.colors.critical : DS.colors.amberPrimary, flexShrink: 0, marginTop: 3 }} />
+                <span style={{ fontSize: 13, color: DS.colors.textPrimary }}>{t.event}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Right panel */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {/* Response Actions */}
+          <div className="card" style={{ padding: 20, borderColor: "rgba(240,165,0,0.3)" }}>
+            <div style={{ fontSize: 12, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em", color: DS.colors.amberPrimary, marginBottom: 16 }}>RESPONSE ACTIONS</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {[
+                { label: "Isolate DESKTOP-04", done: false, urgent: true },
+                { label: "Revoke active sessions", done: false, urgent: true },
+                { label: "Notify staff — Do not respond to OTP", done: true, urgent: false },
+                { label: "File incident report", done: false, urgent: false },
+                { label: "Engage mobile carrier (MTN)", done: false, urgent: false },
+              ].map((a, i) => (
+                <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", background: a.done ? "rgba(0,199,129,0.08)" : a.urgent ? "rgba(255,59,59,0.08)" : DS.colors.bgElevated, borderRadius: 6, border: `1px solid ${a.done ? "rgba(0,199,129,0.2)" : a.urgent ? "rgba(255,59,59,0.2)" : DS.colors.borderDefault}`, cursor: "pointer" }}>
+                  <div style={{ width: 16, height: 16, borderRadius: "50%", border: `2px solid ${a.done ? DS.colors.secure : a.urgent ? DS.colors.critical : DS.colors.textMuted}`, background: a.done ? DS.colors.secure : "transparent", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    {a.done && <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke={DS.colors.bgVoid} strokeWidth="4"><polyline points="20,6 9,17 4,12" /></svg>}
+                  </div>
+                  <span style={{ fontSize: 13, color: a.done ? DS.colors.textMuted : a.urgent ? DS.colors.textPrimary : DS.colors.textPrimary, textDecoration: a.done ? "line-through" : "none", flex: 1 }}>{a.label}</span>
+                  {a.urgent && !a.done && <span className="tag tag-critical" style={{ fontSize: 9 }}>NOW</span>}
+                </div>
+              ))}
+            </div>
+            <button className="btn-amber" style={{ width: "100%", marginTop: 14 }}>File Full Incident Report</button>
+          </div>
+
+          {/* SHIELD Intel */}
+          <div className="card" style={{ padding: 20, borderColor: DS.colors.borderGlow }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+              <span style={{ fontSize: 12, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em", color: DS.colors.cyanPrimary }}>SHIELD INTEL</span>
+              <div style={{ width: 5, height: 5, borderRadius: "50%", background: DS.colors.cyanPrimary, animation: "blink 1.5s infinite" }} />
+            </div>
+            <div style={{ fontSize: 12, color: DS.colors.textSecondary, lineHeight: 1.6, marginBottom: 12 }}>
+              This attack signature matches a coordinated SIM swap campaign targeting Lagos fintechs active since April 2025. 14 confirmed victims across 6 financial institutions.
+            </div>
+            <div style={{ padding: "10px 12px", background: DS.colors.bgElevated, borderRadius: 6, fontSize: 11, color: DS.colors.textMuted, fontFamily: "'IBM Plex Mono',monospace" }}>
+              <div style={{ color: DS.colors.cyanPrimary, marginBottom: 4 }}>SIMILAR INCIDENTS</div>
+              <div>3 Lagos fintechs — this week</div>
+              <div>MTN/Airtel spoofed numbers confirmed</div>
+              <div style={{ marginTop: 4, color: DS.colors.amberPrimary }}>Confidence: 94%</div>
+            </div>
+          </div>
+
+          {/* NDPC Timer */}
+          <div className="card" style={{ padding: 20, borderColor: "rgba(255,59,59,0.3)", background: "rgba(255,59,59,0.04)" }}>
+            <div style={{ fontSize: 12, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em", color: DS.colors.critical, marginBottom: 8 }}>NDPC 72-HR CLOCK</div>
+            <div className="metric-number" style={{ fontSize: 42, color: DS.colors.critical, lineHeight: 1 }}>71:13:04</div>
+            <div style={{ fontSize: 11, color: DS.colors.textMuted, marginTop: 6, marginBottom: 12 }}>Remaining to notify NDPC if personal data was exposed</div>
+            <button className="btn-outline" style={{ width: "100%", borderColor: DS.colors.critical, color: DS.colors.critical }}>Pre-fill NDPC Form</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── SCREEN: DASHBOARD ────────────────────────────────────────────────────────
+const DashboardScreen = ({ onThreatClick }) => {
+  const [selectedThreat, setSelectedThreat] = useState(null);
+  if (selectedThreat) return <ThreatDetail threat={selectedThreat} onBack={() => setSelectedThreat(null)} />;
+  const domains = [
+    { name: "Compliance", score: 58, color: DS.colors.medium },
+    { name: "Threat Monitor", score: 82, color: DS.colors.secure },
+    { name: "Channel Guard", score: 91, color: DS.colors.secure },
+    { name: "Infrastructure", score: 64, color: DS.colors.medium },
+    { name: "Training", score: 43, color: DS.colors.high },
+    { name: "Insurance", score: 88, color: DS.colors.secure },
+  ];
+  return (
+    <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
+      {/* Security Posture */}
+      <div className="card scanlines" style={{ borderTop: `2px solid ${DS.colors.amberPrimary}`, padding: 24 }}>
+        <div style={{ display: "flex", gap: 32, alignItems: "center" }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+            <div style={{ fontSize: 10, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.08em", color: DS.colors.textMuted, marginBottom: 4 }}>SHIELD SCORE</div>
+            <HexScore score={74} size={150} />
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 13, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em", color: DS.colors.textMuted, marginBottom: 12 }}>DOMAIN BREAKDOWN</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {domains.map(d => (
+                <div key={d.name} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <span style={{ fontSize: 12, color: DS.colors.textSecondary, width: 120, flexShrink: 0 }}>{d.name}</span>
+                  <div style={{ flex: 1, height: 6, background: DS.colors.bgElevated, borderRadius: 3, overflow: "hidden" }}>
+                    <div style={{ height: "100%", width: `${d.score}%`, background: d.color, borderRadius: 3, transition: "width 1s ease" }} />
+                  </div>
+                  <span style={{ fontSize: 12, color: d.color, width: 36, textAlign: "right" }} className="mono">{d.score}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div style={{ width: 200, flexShrink: 0 }}>
+            <div style={{ fontSize: 11, color: DS.colors.textMuted, marginBottom: 6 }} className="mono">LAST SCAN</div>
+            <div style={{ fontSize: 13, color: DS.colors.textPrimary, marginBottom: 12 }} className="mono">Today, 07:23 AM</div>
+            <button className="btn-amber" style={{ width: "100%", marginBottom: 8 }}>Run Full Scan</button>
+            <div style={{ fontSize: 11, color: DS.colors.amberPrimary }}>3 new · <span style={{ color: DS.colors.critical }}>1 critical</span></div>
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 8, marginTop: 20, paddingTop: 16, borderTop: `1px solid ${DS.colors.borderDefault}`, flexWrap: "wrap", alignItems: "center" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 12px", background: "rgba(255,59,59,0.1)", borderRadius: 20, border: "1px solid rgba(255,59,59,0.3)" }}>
+            <div style={{ width: 6, height: 6, borderRadius: "50%", background: DS.colors.critical }} />
+            <span style={{ fontSize: 12, color: DS.colors.critical }}>DMARC not configured</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 12px", background: "rgba(240,165,0,0.1)", borderRadius: 20, border: "1px solid rgba(240,165,0,0.3)" }}>
+            <div style={{ width: 6, height: 6, borderRadius: "50%", background: DS.colors.amberPrimary }} />
+            <span style={{ fontSize: 12, color: DS.colors.amberPrimary }}>4 staff training overdue</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 12px", background: "rgba(0,212,255,0.08)", borderRadius: 20, border: "1px solid rgba(0,212,255,0.2)" }}>
+            <div style={{ width: 6, height: 6, borderRadius: "50%", background: DS.colors.cyanPrimary }} />
+            <span style={{ fontSize: 12, color: DS.colors.cyanPrimary }}>Insurance renewal in 14 days</span>
+          </div>
+          <button className="btn-ghost" style={{ marginLeft: "auto", fontSize: 12 }}>View all 9 alerts →</button>
+        </div>
+      </div>
+
+      {/* Stat Cards */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 14 }}>
+        <StatCard icon="shield" label="Compliance" value="18/31" sub="requirements complete" status="IN PROGRESS" statusColor="medium" extra="NDPA deadline: 47 days" />
+        <StatCard icon="radar" label="Threat Monitor" value={<span style={{ color: DS.colors.critical }}>3</span>} sub="active alerts" status="MONITORING" statusColor="low" pulse extra="Last incident: 12 days ago" />
+        <StatCard icon="layers" label="Channel Guard" value="7" sub="blocked this week" status="ACTIVE" statusColor="secure" pulse extra="Last block: 2 hours ago" />
+        <StatCard icon="target" label="Pentest" value="2" sub="completed this quarter" status="SCHEDULED" statusColor="low" extra="Next assessment: 30 days" />
+        <StatCard icon="shield-check" label="Cyber Cover" value="₦50M" sub="AXA Mansard policy" status="COVERED" statusColor="secure" pulse extra="Renewal: Jan 15, 2026" />
+      </div>
+
+      {/* Map + Incidents */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: 20 }}>
+        <div className="card" style={{ overflow: "hidden" }}>
+          <div style={{ padding: "16px 20px", borderBottom: `1px solid ${DS.colors.borderDefault}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ fontSize: 13, fontWeight: 600, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em" }}>LIVE THREAT INTELLIGENCE</span>
+              <div style={{ width: 6, height: 6, borderRadius: "50%", background: DS.colors.cyanPrimary, animation: "pulse-green 2s infinite" }} />
+            </div>
+            <span style={{ fontSize: 11, color: DS.colors.textMuted }}>Click a hotspot for details</span>
+          </div>
+          <div style={{ padding: 20 }}>
+            <NigeriaMap onStateClick={t => setSelectedThreat(t)} />
+          </div>
+          <div style={{ padding: "12px 20px", borderTop: `1px solid ${DS.colors.borderDefault}` }}>
+            <div style={{ fontSize: 12, color: DS.colors.textMuted, marginBottom: 8, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em" }}>TOP THREATS THIS WEEK</div>
+            {[["SIM Swap Fraud", 34], ["BVN Phishing", 28], ["CEO Impersonation", 19]].map(([name, n]) => (
+              <div key={name} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+                <span style={{ fontSize: 12, color: DS.colors.textSecondary, width: 160 }}>{name}</span>
+                <div style={{ flex: 1, height: 4, background: DS.colors.bgElevated, borderRadius: 2 }}>
+                  <div style={{ height: "100%", width: `${(n / 34) * 100}%`, background: DS.colors.amberPrimary, borderRadius: 2 }} />
+                </div>
+                <span style={{ fontSize: 12, color: DS.colors.textMuted }} className="mono">{n}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="card" style={{ display: "flex", flexDirection: "column" }}>
+          <div style={{ padding: "16px 20px", borderBottom: `1px solid ${DS.colors.borderDefault}` }}>
+            <span style={{ fontSize: 13, fontWeight: 600, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em" }}>ACTIVE INCIDENTS</span>
+          </div>
+          <div style={{ flex: 1, overflow: "auto" }}>
+            {[
+              { sev: "critical", type: "SIM Swap Attack", system: "Mobile Accounts", time: "2h 14m ago", stage: "Investigating" },
+              { sev: "high", type: "Phishing Campaign", system: "Email Gateway", time: "5h 32m ago", stage: "Contained" },
+            ].map((inc, i) => (
+              <div key={i} style={{ position: "relative", padding: "14px 16px 14px 20px", borderBottom: `1px solid ${DS.colors.borderDefault}`, cursor: "pointer", transition: "background 0.15s" }}
+                onMouseEnter={e => e.currentTarget.style.background = DS.colors.bgInteractive}
+                onMouseLeave={e => e.currentTarget.style.background = ""}>
+                <div className="incident-bar" style={{ background: inc.sev === "critical" ? DS.colors.critical : DS.colors.high }} />
+                <div style={{ fontSize: 13, fontWeight: 600, color: DS.colors.textPrimary, marginBottom: 3 }}>{inc.type}</div>
+                <div style={{ fontSize: 11, color: DS.colors.textMuted, marginBottom: 8 }}>{inc.system}</div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ fontSize: 11, color: DS.colors.textMuted }} className="mono">{inc.time}</span>
+                  <span className={`tag ${inc.stage === "Contained" ? "tag-medium" : "tag-critical"}`}>{inc.stage}</span>
+                </div>
+                <button style={{ marginTop: 8, background: "none", border: "none", color: DS.colors.amberPrimary, fontSize: 12, cursor: "pointer", padding: 0, fontWeight: 600 }}>Respond →</button>
+              </div>
+            ))}
+            <div style={{ padding: 16, textAlign: "center" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: 20, color: DS.colors.secure }}>
+                <Icon name="shield-check" size={20} color={DS.colors.secure} />
+                <span style={{ fontSize: 12 }}>No additional incidents</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Feed + Health */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 380px", gap: 20 }}>
+        <div className="card" style={{ minHeight: 320 }}>
+          <LiveFeed />
+        </div>
+        <div className="card" style={{ padding: 20 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 16 }}>PLATFORM HEALTH</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            {[
+              { name: "Compliance", ok: true }, { name: "Threat Monitor", ok: true },
+              { name: "Channel Guard", ok: true }, { name: "Scanner", ok: false, msg: "2 issues" },
+              { name: "Training", ok: false, msg: "Overdue" }, { name: "Insurance", ok: true },
+            ].map(m => (
+              <div key={m.name} style={{ padding: "12px 14px", background: DS.colors.bgElevated, borderRadius: 6, border: `1px solid ${m.ok ? DS.colors.borderDefault : "rgba(240,165,0,0.25)"}` }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                  <span style={{ fontSize: 11, color: DS.colors.textSecondary }}>{m.name}</span>
+                  <Icon name={m.ok ? "check" : "alertTriangle"} size={14} color={m.ok ? DS.colors.secure : DS.colors.medium} />
+                </div>
+                <div style={{ fontSize: 11, color: m.ok ? DS.colors.secure : DS.colors.medium, fontFamily: "'IBM Plex Mono',monospace" }}>{m.ok ? "Healthy" : m.msg}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Actions */}
+      <div style={{ display: "flex", gap: 10 }}>
+        {["Run Risk Scan", "Compliance Report", "Assign Training", "Request Pentest", "File Incident"].map(a => (
+          <button key={a} className="btn-outline" style={{ flex: 1, whiteSpace: "nowrap", fontSize: 12 }}>{a}</button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ─── SCREEN: INCIDENTS ────────────────────────────────────────────────────────
+const IncidentsScreen = () => {
+  const [expanded, setExpanded] = useState(null);
+  const incidents = [
+    { id: "INC-2025-0089", type: "SIM Swap Attack", sev: "critical", system: "Mobile & Finance Accounts", detected: "Today, 08:47 AM", duration: "2h 14m", stage: "Investigating", assigned: "Adaeze O." },
+    { id: "INC-2025-0088", type: "Spear Phishing Campaign", sev: "high", system: "Email Gateway", detected: "Today, 03:15 AM", duration: "8h 32m", stage: "Contained", assigned: "Emeka N." },
+    { id: "INC-2025-0087", type: "BVN Harvesting Attempt", sev: "high", system: "Customer Portal", detected: "Yesterday, 11:20 PM", duration: "Resolved", stage: "Resolved", assigned: "System" },
+    { id: "INC-2025-0086", type: "Unauthorized API Access", sev: "medium", system: "Paystack Integration", detected: "Apr 21, 2:30 PM", duration: "Resolved", stage: "Resolved", assigned: "Chidi A." },
+    { id: "INC-2025-0085", type: "Suspicious Login Attempts", sev: "medium", system: "Admin Portal", detected: "Apr 20, 9:15 AM", duration: "Resolved", stage: "Resolved", assigned: "System" },
+  ];
+  const sevColor = { critical: DS.colors.critical, high: DS.colors.high, medium: DS.colors.medium, low: DS.colors.low };
+  return (
+    <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14 }}>
+        <StatCard icon="alertTriangle" label="Active Incidents" value={<span style={{ color: DS.colors.critical }}>2</span>} sub="requiring attention" status="ALERT" statusColor="critical" pulse />
+        <StatCard icon="activity" label="MTTD" value="4.2m" sub="mean time to detect" extra="↓ 23% vs last month" />
+        <StatCard icon="zap" label="MTTR" value="1.8h" sub="mean time to resolve" extra="↑ 12% improvement" />
+        <StatCard icon="shield" label="Total (30d)" value="9" sub="incidents logged" extra="3 critical · 4 high · 2 medium" />
+      </div>
+
+      {/* NDPC Banner */}
+      <div style={{ background: "rgba(255,59,59,0.08)", border: "1px solid rgba(255,59,59,0.3)", borderRadius: 8, padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ width: 8, height: 8, borderRadius: "50%", background: DS.colors.critical, animation: "blink 1s infinite" }} />
+          <span style={{ fontWeight: 600, color: DS.colors.textPrimary, fontSize: 14 }}>INC-2025-0089 — NDPC 72-hour notification window active</span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <div className="metric-number" style={{ fontSize: 28, color: DS.colors.critical }}>71:13:04</div>
+          <button className="btn-amber" style={{ background: DS.colors.critical, fontSize: 12 }}>Pre-fill NDPC Form</button>
+        </div>
+      </div>
+
+      {/* Incident Table */}
+      <div className="card">
+        <div style={{ padding: "16px 20px", borderBottom: `1px solid ${DS.colors.borderDefault}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", gap: 4 }}>
+            {["ALL", "ACTIVE", "INVESTIGATING", "CONTAINED", "RESOLVED"].map(t => (
+              <button key={t} className={`tab ${t === "ALL" ? "active" : ""}`}>{t}</button>
+            ))}
+          </div>
+          <button className="btn-amber" style={{ fontSize: 12 }}>+ File New Incident</button>
+        </div>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr style={{ background: DS.colors.bgElevated }}>
+                {["ID", "TYPE", "SEVERITY", "SYSTEM", "DETECTED", "STAGE", "ASSIGNED", ""].map(h => (
+                  <th key={h} style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em", color: DS.colors.textMuted, fontWeight: 500 }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {incidents.map((inc, i) => (
+                <>
+                  <tr key={inc.id} style={{ borderBottom: `1px solid ${DS.colors.borderDefault}`, cursor: "pointer", transition: "background 0.15s", background: expanded === inc.id ? DS.colors.bgInteractive : "" }}
+                    onMouseEnter={e => { if (expanded !== inc.id) e.currentTarget.style.background = DS.colors.bgInteractive; }}
+                    onMouseLeave={e => { if (expanded !== inc.id) e.currentTarget.style.background = ""; }}
+                    onClick={() => setExpanded(expanded === inc.id ? null : inc.id)}>
+                    <td style={{ padding: "14px 16px" }}><span className="mono" style={{ fontSize: 12, color: DS.colors.textMuted }}>{inc.id}</span></td>
+                    <td style={{ padding: "14px 16px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <div style={{ width: 3, height: 20, borderRadius: 2, background: sevColor[inc.sev] }} />
+                        <span style={{ fontSize: 13, fontWeight: 600, color: DS.colors.textPrimary }}>{inc.type}</span>
+                      </div>
+                    </td>
+                    <td style={{ padding: "14px 16px" }}><span className={`tag tag-${inc.sev}`}>{inc.sev.toUpperCase()}</span></td>
+                    <td style={{ padding: "14px 16px" }}><span style={{ fontSize: 13, color: DS.colors.textSecondary }}>{inc.system}</span></td>
+                    <td style={{ padding: "14px 16px" }}><span className="mono" style={{ fontSize: 12, color: DS.colors.textMuted }}>{inc.detected}</span></td>
+                    <td style={{ padding: "14px 16px" }}>
+                      <span className={`tag ${inc.stage === "Resolved" ? "tag-secure" : inc.stage === "Contained" ? "tag-medium" : "tag-critical"}`}>{inc.stage.toUpperCase()}</span>
+                    </td>
+                    <td style={{ padding: "14px 16px" }}><span style={{ fontSize: 12, color: DS.colors.textSecondary }}>{inc.assigned}</span></td>
+                    <td style={{ padding: "14px 16px" }}>
+                      <Icon name="chevronDown" size={14} color={DS.colors.textMuted} />
+                    </td>
+                  </tr>
+                  {expanded === inc.id && (
+                    <tr key={`${inc.id}-expanded`}>
+                      <td colSpan={8} style={{ background: DS.colors.bgElevated, padding: 0 }}>
+                        <div className="slideIn" style={{ padding: 20, display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 20 }}>
+                          <div>
+                            <div style={{ fontSize: 11, color: DS.colors.textMuted, marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.06em", fontFamily: "'IBM Plex Mono',monospace" }}>DESCRIPTION</div>
+                            <p style={{ fontSize: 13, color: DS.colors.textSecondary, lineHeight: 1.6 }}>
+                              Coordinated SIM swap campaign targeting 3 staff members in Finance and Operations departments. Attack matches pattern from SHIELD intelligence network — confirmed active in Lagos region.
+                            </p>
+                          </div>
+                          <div>
+                            <div style={{ fontSize: 11, color: DS.colors.textMuted, marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.06em", fontFamily: "'IBM Plex Mono',monospace" }}>AFFECTED SYSTEMS</div>
+                            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                              {["DESKTOP-04 (Finance)", "Mobile Banking Credentials", "SIM ID NG-034"].map(s => (
+                                <div key={s} style={{ fontSize: 12, color: DS.colors.textSecondary, display: "flex", alignItems: "center", gap: 6 }}>
+                                  <div style={{ width: 4, height: 4, borderRadius: "50%", background: DS.colors.critical }} />{s}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignContent: "flex-start" }}>
+                            <button className="btn-amber" style={{ fontSize: 12 }}>Investigate</button>
+                            <button className="btn-outline" style={{ fontSize: 12 }}>Mark Resolved</button>
+                            <button className="btn-ghost" style={{ fontSize: 12 }}>Export Report</button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── SCREEN: SETTINGS ─────────────────────────────────────────────────────────
+const SettingsScreen = () => {
+  const [tab, setTab] = useState("organization");
+  const [mfa, setMfa] = useState(true);
+  const [soc, setSoc] = useState(false);
+  const [emailAlerts, setEmailAlerts] = useState(true);
+  const [whatsapp, setWhatsapp] = useState(true);
+  const ToggleSwitch = ({ on, onToggle, label }) => (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 0", borderBottom: `1px solid ${DS.colors.borderDefault}` }}>
+      <span style={{ fontSize: 14, color: DS.colors.textPrimary }}>{label}</span>
+      <div onClick={onToggle} style={{ width: 44, height: 24, borderRadius: 12, background: on ? DS.colors.amberPrimary : DS.colors.bgElevated, position: "relative", cursor: "pointer", transition: "background 0.2s", border: `1px solid ${on ? DS.colors.amberPrimary : DS.colors.borderDefault}` }}>
+        <div style={{ position: "absolute", top: 3, left: on ? 22 : 3, width: 16, height: 16, borderRadius: "50%", background: on ? DS.colors.bgVoid : DS.colors.textMuted, transition: "left 0.2s" }} />
+      </div>
+    </div>
+  );
+  return (
+    <div style={{ padding: 24, display: "flex", gap: 24, alignItems: "flex-start" }}>
+      {/* Settings Nav */}
+      <div className="card" style={{ width: 220, flexShrink: 0, padding: "8px 0" }}>
+        {[["organization", "users", "Organization"], ["security", "lock", "Security"], ["integrations", "wifi", "Integrations"], ["notifications", "bell", "Notifications"], ["billing", "creditCard", "Billing & Plan"], ["audit", "fileText", "Audit Log"]].map(([id, icon, label]) => (
+          <div key={id} className={`nav-item ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
+            <Icon name={icon} size={15} color={tab === id ? DS.colors.amberPrimary : DS.colors.textMuted} />
+            {label}
+          </div>
+        ))}
+      </div>
+
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 20 }}>
+        {tab === "organization" && (
+          <>
+            <div className="card" style={{ padding: 24 }}>
+              <div style={{ fontSize: 16, fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 700, marginBottom: 20 }}>ORGANIZATION DETAILS</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                {[["Company Name", "TechVentures Ltd."], ["Industry", "Fintech"], ["RC Number", "RC 1234567"], ["NDPC Registration", "NDPC-2024-8821"]].map(([l, v]) => (
+                  <div key={l}>
+                    <label style={{ fontSize: 12, color: DS.colors.textMuted, display: "block", marginBottom: 6 }}>{l}</label>
+                    <input defaultValue={v} />
+                  </div>
+                ))}
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <label style={{ fontSize: 12, color: DS.colors.textMuted, display: "block", marginBottom: 6 }}>Business Address</label>
+                  <input defaultValue="14 Broad Street, Lagos Island, Lagos State" />
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
+                <button className="btn-amber">Save Changes</button>
+                <button className="btn-ghost">Cancel</button>
+              </div>
+            </div>
+            <div className="card" style={{ padding: 24 }}>
+              <div style={{ fontSize: 16, fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 700, marginBottom: 8 }}>TEAM MEMBERS</div>
+              <div style={{ fontSize: 13, color: DS.colors.textMuted, marginBottom: 20 }}>5 of 5 seats used · Fortress Plan</div>
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{ borderBottom: `1px solid ${DS.colors.borderDefault}` }}>
+                    {["MEMBER", "ROLE", "STATUS", "LAST ACTIVE", ""].map(h => <th key={h} style={{ padding: "8px 0", textAlign: "left", fontSize: 10, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.06em", color: DS.colors.textMuted, fontWeight: 500 }}>{h}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[["Adaeze Okonkwo", "CISO", "Active", "Now"], ["Emeka Nwachukwu", "IT Manager", "Active", "10 min ago"], ["Chidi Alozie", "Security Analyst", "Active", "1h ago"], ["Blessing Okafor", "Compliance", "Active", "Yesterday"], ["Tunde Bello", "Developer", "Invited", "—"]].map(([name, role, status, last]) => (
+                  <tr key={name} style={{ borderBottom: `1px solid ${DS.colors.borderDefault}` }}>
+                    <td style={{ padding: "12px 0" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <div style={{ width: 28, height: 28, borderRadius: "50%", background: DS.colors.bgElevated, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, color: DS.colors.amberPrimary }}>{name.split(" ").map(n => n[0]).join("")}</div>
+                        <span style={{ fontSize: 13 }}>{name}</span>
+                      </div>
+                    </td>
+                    <td><span style={{ fontSize: 12, color: DS.colors.textSecondary }}>{role}</span></td>
+                    <td><span className={`tag ${status === "Active" ? "tag-secure" : "tag-neutral"}`}>{status}</span></td>
+                    <td><span className="mono" style={{ fontSize: 11, color: DS.colors.textMuted }}>{last}</span></td>
+                    <td><button className="btn-ghost" style={{ fontSize: 11, height: 28, padding: "0 10px" }}>···</button></td>
+                  </tr>
+                  ))}
+                </tbody>
+              </table>
+              <button className="btn-outline" style={{ marginTop: 16, fontSize: 12 }}>+ Invite Team Member</button>
+            </div>
+          </>
+        )}
+
+        {tab === "security" && (
+          <>
+            <div className="card" style={{ padding: 24 }}>
+              <div style={{ fontSize: 16, fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 700, marginBottom: 6 }}>SECURITY CONFIGURATION</div>
+              <div style={{ fontSize: 13, color: DS.colors.textMuted, marginBottom: 20 }}>Data stored in Nigeria · NDPA compliant · ISO 27001 in progress</div>
+              <ToggleSwitch on={mfa} onToggle={() => setMfa(!mfa)} label="Multi-Factor Authentication (MFA)" />
+              <ToggleSwitch on={soc} onToggle={() => setSoc(!soc)} label="SOC-as-a-Service (24/7 monitoring)" />
+              <ToggleSwitch on={true} onToggle={() => {}} label="Automatic threat containment" />
+              <ToggleSwitch on={false} onToggle={() => {}} label="Read-only audit mode" />
+              <div style={{ marginTop: 20, padding: 16, background: "rgba(0,199,129,0.08)", border: "1px solid rgba(0,199,129,0.2)", borderRadius: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                  <Icon name="shield-check" size={14} color={DS.colors.secure} />
+                  <span style={{ fontSize: 13, fontWeight: 600, color: DS.colors.secure }}>Security Posture: GOOD</span>
+                </div>
+                <div style={{ fontSize: 12, color: DS.colors.textMuted }}>Last security audit: April 18, 2025 · Next: July 18, 2025</div>
+              </div>
+            </div>
+            <div className="card" style={{ padding: 24 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 16 }}>API KEYS & ACCESS</div>
+              {[["SHIELD API Key", "bst_live_••••••••••••4f2a", "Full access"], ["Webhook Secret", "whk_••••••••••••8c91", "Events only"]].map(([label, key, perm]) => (
+                <div key={label} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0", borderBottom: `1px solid ${DS.colors.borderDefault}` }}>
+                  <Icon name="key" size={14} color={DS.colors.textMuted} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, color: DS.colors.textPrimary }}>{label}</div>
+                    <div className="mono" style={{ fontSize: 11, color: DS.colors.textMuted }}>{key}</div>
+                  </div>
+                  <span className="tag tag-neutral">{perm}</span>
+                  <button className="btn-ghost" style={{ fontSize: 11, height: 28, padding: "0 10px" }}>Rotate</button>
+                </div>
+              ))}
+              <button className="btn-outline" style={{ marginTop: 16, fontSize: 12 }}>+ Generate New Key</button>
+            </div>
+          </>
+        )}
+
+        {tab === "integrations" && (
+          <div className="card" style={{ padding: 24 }}>
+            <div style={{ fontSize: 16, fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 700, marginBottom: 6 }}>INTEGRATIONS</div>
+            <div style={{ fontSize: 13, color: DS.colors.textMuted, marginBottom: 24 }}>Connect SHIELD to your existing tools and services</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+              {[
+                { name: "Paystack", desc: "Payment gateway monitoring", icon: "creditCard", connected: true },
+                { name: "Microsoft 365", desc: "Email + Office integration", icon: "mail", connected: true },
+                { name: "WhatsApp Business", desc: "Threat detection & alerts", icon: "phone", connected: true },
+                { name: "AXA Mansard", desc: "Cyber insurance API", icon: "shield-check", connected: true },
+                { name: "Flutterwave", desc: "Transaction monitoring", icon: "zap", connected: false },
+                { name: "Google Workspace", desc: "Docs & Drive scanning", icon: "globe", connected: false },
+                { name: "Slack", desc: "Alert notifications", icon: "layers", connected: false },
+                { name: "Jira", desc: "Incident ticket creation", icon: "package", connected: false },
+              ].map(intg => (
+                <div key={intg.name} className="card card-hover" style={{ padding: 16, display: "flex", alignItems: "center", gap: 14 }}>
+                  <div style={{ width: 40, height: 40, background: intg.connected ? "rgba(0,199,129,0.1)" : DS.colors.bgElevated, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", border: `1px solid ${intg.connected ? "rgba(0,199,129,0.3)" : DS.colors.borderDefault}` }}>
+                    <Icon name={intg.icon} size={18} color={intg.connected ? DS.colors.secure : DS.colors.textMuted} />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: DS.colors.textPrimary }}>{intg.name}</div>
+                    <div style={{ fontSize: 11, color: DS.colors.textMuted }}>{intg.desc}</div>
+                  </div>
+                  {intg.connected ? (
+                    <span className="tag tag-secure">CONNECTED</span>
+                  ) : (
+                    <button className="btn-outline" style={{ fontSize: 11, height: 28, padding: "0 10px" }}>Connect</button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === "notifications" && (
+          <div className="card" style={{ padding: 24 }}>
+            <div style={{ fontSize: 16, fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 700, marginBottom: 20 }}>NOTIFICATION PREFERENCES</div>
+            {[
+              ["Critical Threat Alerts", true, "Immediate notification for critical threats"],
+              ["Email Security Alerts", emailAlerts, "Phishing, BEC, spoofing detections"],
+              ["WhatsApp Alerts", whatsapp, "Receive alerts via WhatsApp Business"],
+              ["Compliance Reminders", true, "Deadline and requirement reminders"],
+              ["Weekly Security Digest", true, "Weekly summary of security posture"],
+              ["Insurance Updates", false, "Policy renewal and claim notifications"],
+              ["Training Reminders", true, "Staff training completion reminders"],
+            ].map(([label, on, desc], i) => (
+              <div key={label} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 0", borderBottom: `1px solid ${DS.colors.borderDefault}` }}>
+                <div>
+                  <div style={{ fontSize: 13, color: DS.colors.textPrimary, marginBottom: 2 }}>{label}</div>
+                  <div style={{ fontSize: 11, color: DS.colors.textMuted }}>{desc}</div>
+                </div>
+                <div onClick={() => {}} style={{ width: 44, height: 24, borderRadius: 12, background: on ? DS.colors.amberPrimary : DS.colors.bgElevated, position: "relative", cursor: "pointer", border: `1px solid ${on ? DS.colors.amberPrimary : DS.colors.borderDefault}` }}>
+                  <div style={{ position: "absolute", top: 3, left: on ? 22 : 3, width: 16, height: 16, borderRadius: "50%", background: on ? DS.colors.bgVoid : DS.colors.textMuted, transition: "left 0.2s" }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {(tab === "billing" || tab === "audit") && (
+          <div className="card" style={{ padding: 40, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12, minHeight: 300 }}>
+            <Icon name={tab === "billing" ? "creditCard" : "fileText"} size={40} color={`${DS.colors.amberPrimary}60`} />
+            <div style={{ fontSize: 18, fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 700, color: DS.colors.textPrimary }}>{tab === "billing" ? "Billing & Plan" : "Audit Log"}</div>
+            <div style={{ fontSize: 13, color: DS.colors.textMuted }}>{tab === "billing" ? "Fortress Plan · ₦200,000/mo · Renews May 1" : "Full audit trail of all platform actions"}</div>
+            <button className="btn-amber" style={{ marginTop: 8 }}>{tab === "billing" ? "Manage Subscription" : "View Full Log"}</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ─── SCREEN: COMPONENT LIBRARY ────────────────────────────────────────────────
+const ComponentLibrary = () => {
+  const Section = ({ title, children }) => (
+    <div style={{ marginBottom: 40 }}>
+      <div style={{ fontSize: 12, fontFamily: "'IBM Plex Mono',monospace", textTransform: "uppercase", letterSpacing: "0.1em", color: DS.colors.amberPrimary, marginBottom: 20, paddingBottom: 8, borderBottom: `1px solid ${DS.colors.borderDefault}` }}>{title}</div>
+      {children}
+    </div>
+  );
+  return (
+    <div style={{ padding: 32, maxWidth: 1000 }}>
+      <div style={{ marginBottom: 32 }}>
+        <div style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 800, fontSize: 36, color: DS.colors.amberPrimary, marginBottom: 6 }}>SHIELD DESIGN SYSTEM</div>
+        <div style={{ fontSize: 14, color: DS.colors.textSecondary }}>Component Library — v1.0 · One Platform. Every Threat. Built for Africa.</div>
+      </div>
+
+      <Section title="01 · SEVERITY TAGS">
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {[["critical", "CRITICAL"], ["high", "HIGH"], ["medium", "MEDIUM"], ["low", "LOW"], ["secure", "SECURE"], ["neutral", "UNKNOWN"], ["amber", "IN PROGRESS"], ["cyan", "LIVE"]].map(([k, l]) => (
+            <span key={k} className={`tag tag-${k}`}>{l}</span>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="02 · BUTTONS">
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+          <button className="btn-amber">Primary Action</button>
+          <button className="btn-amber" style={{ background: DS.colors.critical, fontSize: 13 }}>Critical Action</button>
+          <button className="btn-outline">Secondary Action</button>
+          <button className="btn-ghost">Tertiary / Ghost</button>
+          <button className="btn-amber" style={{ height: 32, padding: "0 14px", fontSize: 12 }}>Small</button>
+          <button className="btn-amber" style={{ height: 48, padding: "0 20px", fontSize: 14 }}>Large</button>
+          <button className="btn-outline" style={{ display: "flex", alignItems: "center", gap: 6 }}><Icon name="download" size={14} color={DS.colors.amberPrimary} />Export PDF</button>
+        </div>
+      </Section>
+
+      <Section title="03 · INPUTS">
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, maxWidth: 600 }}>
+          <div>
+            <label style={{ fontSize: 12, color: DS.colors.textMuted, display: "block", marginBottom: 6 }}>Text Input</label>
+            <input placeholder="Placeholder text…" />
+          </div>
+          <div>
+            <label style={{ fontSize: 12, color: DS.colors.textMuted, display: "block", marginBottom: 6 }}>Select</label>
+            <select><option>NDPA 2023</option><option>CBN IT Standards</option><option>ISO 27001</option></select>
+          </div>
+          <div>
+            <label style={{ fontSize: 12, color: DS.colors.textMuted, display: "block", marginBottom: 6 }}>With Icon</label>
+            <div style={{ position: "relative" }}>
+              <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }}>
+                <Icon name="search" size={14} color={DS.colors.textMuted} />
+              </div>
+              <input placeholder="Search threats…" style={{ paddingLeft: 36 }} />
+            </div>
+          </div>
+          <div>
+            <label style={{ fontSize: 12, color: DS.colors.textMuted, display: "block", marginBottom: 6 }}>Error State</label>
+            <input defaultValue="invalid@" style={{ borderColor: DS.colors.critical, boxShadow: `0 0 0 3px rgba(255,59,59,0.15)` }} />
+            <div style={{ fontSize: 11, color: DS.colors.critical, marginTop: 4 }}>Invalid email address</div>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="04 · STATUS INDICATORS">
+        <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+          {[["SYSTEMS NOMINAL", DS.colors.secure, "pulse-green"], ["ACTIVE INCIDENT", DS.colors.critical, "blink"], ["MONITORING", DS.colors.cyanPrimary, "blink"], ["OFFLINE", DS.colors.textMuted, null]].map(([l, c, anim]) => (
+            <div key={l} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div style={{ width: 8, height: 8, borderRadius: "50%", background: c, animation: anim ? `${anim} 2s infinite` : "none" }} />
+              <span className="mono" style={{ fontSize: 11, color: c }}>{l}</span>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="05 · SHIELD SCORE HEXAGONS">
+        <div style={{ display: "flex", gap: 32, alignItems: "center", flexWrap: "wrap" }}>
+          <div style={{ textAlign: "center" }}>
+            <HexScore score={91} size={120} />
+            <div style={{ fontSize: 11, color: DS.colors.textMuted, marginTop: 4 }} className="mono">SECURED (80–100)</div>
+          </div>
+          <div style={{ textAlign: "center" }}>
+            <HexScore score={74} size={120} />
+            <div style={{ fontSize: 11, color: DS.colors.textMuted, marginTop: 4 }} className="mono">AT RISK (60–79)</div>
+          </div>
+          <div style={{ textAlign: "center" }}>
+            <HexScore score={48} size={120} />
+            <div style={{ fontSize: 11, color: DS.colors.textMuted, marginTop: 4 }} className="mono">HIGH RISK (40–59)</div>
+          </div>
+          <div style={{ textAlign: "center" }}>
+            <HexScore score={22} size={120} />
+            <div style={{ fontSize: 11, color: DS.colors.textMuted, marginTop: 4 }} className="mono">CRITICAL (0–39)</div>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="06 · ICONS (LUCIDE)">
+        <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+          {["shield", "radar", "layers", "target", "shield-check", "bell", "search", "alertTriangle", "activity", "server", "globe", "lock", "users", "settings", "creditCard", "fileText", "trendingUp", "zap", "eye", "database", "cpu", "map", "mail", "bookOpen", "download", "key", "plus", "info"].map(icon => (
+            <div key={icon} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+              <div style={{ width: 36, height: 36, background: DS.colors.bgElevated, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Icon name={icon} size={16} color={DS.colors.textSecondary} />
+              </div>
+              <span style={{ fontSize: 9, color: DS.colors.textMuted, fontFamily: "'IBM Plex Mono',monospace" }}>{icon}</span>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="07 · COLOR PALETTE">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gap: 8 }}>
+          {[
+            ["Void", DS.colors.bgVoid], ["Base", DS.colors.bgBase], ["Surface", DS.colors.bgSurface],
+            ["Elevated", DS.colors.bgElevated], ["Interactive", DS.colors.bgInteractive], ["Overlay", DS.colors.bgOverlay],
+            ["Amber", DS.colors.amberPrimary], ["Amber Bright", DS.colors.amberBright],
+            ["Cyan", DS.colors.cyanPrimary], ["Critical", DS.colors.critical], ["High", DS.colors.high],
+            ["Medium", DS.colors.medium], ["Low", DS.colors.low], ["Secure", DS.colors.secure],
+            ["Text Primary", DS.colors.textPrimary], ["Text Muted", DS.colors.textMuted],
+          ].map(([name, hex]) => (
+            <div key={name}>
+              <div style={{ height: 40, background: hex, borderRadius: 6, border: `1px solid ${DS.colors.borderDefault}`, marginBottom: 4 }} />
+              <div style={{ fontSize: 9, color: DS.colors.textMuted, fontFamily: "'IBM Plex Mono',monospace", lineHeight: 1.4 }}>
+                <div>{name}</div>
+                <div style={{ color: DS.colors.textMuted }}>{hex}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="08 · TYPOGRAPHY">
+        {[
+          { sample: "THREAT INTELLIGENCE", font: "Barlow Condensed", weight: 800, size: 36, note: "Display — Headlines, Score Numbers" },
+          { sample: "NDPA 2023 Compliance Engine", font: "Barlow Condensed", weight: 700, size: 22, note: "Display — Module Titles" },
+          { sample: "Your DMARC record is missing. Attackers can spoof your domain.", font: "IBM Plex Sans", weight: 400, size: 14, note: "Body — Alert Messages" },
+          { sample: "ACTIVE INCIDENT · CRITICAL", font: "IBM Plex Mono", weight: 500, size: 11, note: "Mono — Status Labels, IDs" },
+          { sample: "INC-2025-0089 · 09:41:23", font: "IBM Plex Mono", weight: 400, size: 12, note: "Mono — Timestamps, Codes" },
+        ].map((t, i) => (
+          <div key={i} style={{ padding: "16px 0", borderBottom: `1px solid ${DS.colors.borderDefault}`, display: "flex", alignItems: "center", gap: 20 }}>
+            <div style={{ flex: 1, fontFamily: `'${t.font}',sans-serif`, fontWeight: t.weight, fontSize: t.size, color: DS.colors.textPrimary }}>{t.sample}</div>
+            <div style={{ width: 200, flexShrink: 0 }}>
+              <div style={{ fontSize: 11, color: DS.colors.textMuted }}>{t.note}</div>
+              <div className="mono" style={{ fontSize: 10, color: DS.colors.textMuted }}>{t.font} {t.weight} {t.size}px</div>
+            </div>
+          </div>
+        ))}
+      </Section>
+    </div>
+  );
+};
+
+// ─── MAIN APP ─────────────────────────────────────────────────────────────────
+function ShieldPlatform() {
+  const [screen, setScreen] = useState("dashboard");
+  const screenTitles = { dashboard: "Command Center", incidents: "Incident Response", settings: "Settings & Configuration", components: "Design System" };
+  return (
+    <div style={{ display: "flex", minHeight: "100vh", background: DS.colors.bgVoid, fontFamily: "'IBM Plex Sans',sans-serif" }}>
+      <GlobalStyles />
+      <Sidebar active={screen} onNav={setScreen} />
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <Topbar hasIncident={screen === "incidents"} />
+        <div className="module-header">
+          <div>
+            <div style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 800, fontSize: 24, letterSpacing: "-0.01em", color: DS.colors.textPrimary }}>{screenTitles[screen] || screen.toUpperCase()}</div>
+            <div style={{ fontSize: 12, color: DS.colors.textMuted, marginTop: 2 }}>
+              {screen === "dashboard" && "Real-time security posture overview"}
+              {screen === "incidents" && "Active incident management · NDPA 72-hour notification tracking"}
+              {screen === "settings" && "Organization configuration & platform settings"}
+              {screen === "components" && "SHIELD Design System v1.0 — Component reference library"}
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <span className="mono" style={{ fontSize: 11, color: DS.colors.textMuted }}>Last updated: 2 min ago</span>
+            {screen === "dashboard" && <button className="btn-amber" style={{ display: "flex", alignItems: "center", gap: 6 }}><Icon name="download" size={14} color={DS.colors.bgVoid} />Export Report</button>}
+          </div>
+        </div>
+        <div style={{ flex: 1, overflow: "auto" }} key={screen}>
+          {screen === "dashboard" && <DashboardScreen />}
+          {screen === "incidents" && <IncidentsScreen />}
+          {screen === "settings" && <SettingsScreen />}
+          {screen === "components" && <ComponentLibrary />}
+          {!["dashboard", "incidents", "settings", "components"].includes(screen) && (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "60vh", flexDirection: "column", gap: 16 }}>
+              <Icon name="slash" size={48} color={`${DS.colors.amberPrimary}40`} />
+              <div style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 700, fontSize: 24, color: DS.colors.textPrimary }}>{screen.charAt(0).toUpperCase() + screen.slice(1)}</div>
+              <div style={{ fontSize: 13, color: DS.colors.textMuted }}>Module coming soon in next sprint</div>
+              <button className="btn-outline" onClick={() => setScreen("dashboard")}>← Back to Command Center</button>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Nav: Screen Switcher for prototype */}
+        <div style={{ background: DS.colors.bgSurface, borderTop: `1px solid ${DS.colors.borderDefault}`, padding: "10px 24px", display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 11, color: DS.colors.textMuted, marginRight: 4 }} className="mono">SCREENS:</span>
+          {[["dashboard", "Command Center"], ["incidents", "Incident Log"], ["settings", "System Settings"], ["components", "Component Library"]].map(([id, label]) => (
+            <button key={id} onClick={() => setScreen(id)} className={`btn-ghost ${screen === id ? "" : ""}`}
+              style={{ fontSize: 12, height: 32, background: screen === id ? DS.colors.bgInteractive : "", borderColor: screen === id ? DS.colors.amberPrimary : DS.colors.borderDefault, color: screen === id ? DS.colors.amberPrimary : DS.colors.textMuted }}>
+              {label}
+            </button>
+          ))}
+          <span style={{ fontSize: 11, color: DS.colors.textMuted, marginLeft: 8 }} className="mono">· Click map hotspot on Dashboard to open Threat Detail prototype</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+    // ─── BOOT ──────────────────────────────────────────────────────────────────
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<ShieldPlatform />);
+
+    // Hide loading screen once React mounts
+    setTimeout(() => {
+      const loader = document.getElementById('loading');
+      if (loader) { loader.style.opacity = '0'; setTimeout(() => loader.remove(), 400); }
+    }, 600);
+  </script>
+</body>
+</html>
